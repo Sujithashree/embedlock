@@ -1,0 +1,33 @@
+server:
+  port: 8080
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: embedlock-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/embedlock}
+    username: ${DB_USER:embedlock_app}
+    password: ${DB_PASSWORD:local-app-password-change-me}
+  flyway:
+    url: ${FLYWAY_DB_URL:${DB_URL:jdbc:postgresql://localhost:5432/embedlock}}
+    user: ${FLYWAY_DB_USER:${DB_USER:embedlock_app}}
+    password: ${FLYWAY_DB_PASSWORD:${DB_PASSWORD:local-app-password-change-me}}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+embedlock:
+  jwt:
+    secret: ${JWT_SECRET:local-only-change-this-secret-to-a-random-32-byte-or-longer-value}
+    expiration: 8h
+  demo:
+    seed: ${EMBEDLOCK_SEED_DEMO:false}
+    password: ${EMBEDLOCK_DEMO_PASSWORD:ChangeThisDemoPassword!}
+  model:
+    base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${OPENAI_API_KEY:}
+    embedding-model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
+    chat-model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}

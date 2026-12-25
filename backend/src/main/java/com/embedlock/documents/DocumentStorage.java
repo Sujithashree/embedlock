@@ -1,0 +1,126 @@
+package com.embedlock.documents;
+
+import com.embedlock.model.RetrievedChunk;
+import com.embedlock.security.AuthenticatedUser;
+import com.embedlock.security.TenantContext;
+import com.embedlock.security.WorkspaceRole;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.IntStream;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+@Repository
+public class DocumentStorage {
+    private final JdbcTemplate jdbcTemplate;
+    private final TenantContext tenantContext;
+
+    public DocumentStorage(JdbcTemplate jdbcTemplate, TenantContext tenantContext) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.tenantContext = tenantContext;
+    }
+
+    @Transactional
+    public DocumentView insert(
+            AuthenticatedUser user,
+            String title,
+            List<WorkspaceRole> allowedRoles,
+            List<String> chunks,
+            List<List<Float>> embeddings) {
+        tenantContext.activate(user);
+        String rolesArray = arrayLiteral(allowedRoles.stream().map(Enum::name).toList());
+        UUID documentId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO document (organization_id, uploaded_by, title, allowed_roles)
+                VALUES (?, ?, ?, ?::text[])
+                RETURNING id
+                """,
+                UUID.class,
+                user.organizationId(),
+                user.id(),
+                title,
+                rolesArray);
+        jdbcTemplate.batchUpdate(
+                """
+                INSERT INTO document_chunks
+                    (organization_id, document_id, chunk_index, content, embedding, allowed_roles)
+                VALUES (?, ?, ?, ?, ?::vector, ?::text[])
+                """,
+                IntStream.range(0, chunks.size()).boxed().toList(),
+                100,
+                (statement, index) -> {
+                    statement.setObject(1, user.organizationId());
+                    statement.setObject(2, documentId);
+                    statement.setInt(3, index);
+                    statement.setString(4, chunks.get(index));
+                    statement.setString(5, vectorLiteral(embeddings.get(index)));
+                    statement.setString(6, rolesArray);
+                });
+        return new DocumentView(documentId, title, allowedRoles, chunks.size());
+    }
+
+    @Transactional(readOnly = true)
+    public List<DocumentView> list(AuthenticatedUser user) {
+        tenantContext.activate(user);
+        return jdbcTemplate.query(
+                """
+                SELECT id, title, allowed_roles, created_at
+                FROM document
+                ORDER BY created_at DESC
+                """,
+                (result, row) -> new DocumentView(
+                        result.getObject("id", UUID.class),
+                        result.getString("title"),
+                        roles(result.getArray("allowed_roles").getArray()),
+                        0,
+                        result.getTimestamp("created_at").toInstant().toString()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<RetrievedChunk> search(AuthenticatedUser user, List<Float> embedding, int limit) {
+        tenantContext.activate(user);
+        return jdbcTemplate.query(
+                """
+                SELECT c.document_id, d.title, c.chunk_index, c.content,
+                       1 - (c.embedding <=> ?::vector) AS score
+                FROM document_chunks c
+                JOIN document d ON d.id = c.document_id
+                ORDER BY c.embedding <=> ?::vector
+                LIMIT ?
+                """,
+                (result, row) -> new RetrievedChunk(
+                        result.getObject("document_id", UUID.class),
+                        result.getString("title"),
+                        result.getInt("chunk_index"),
+                        result.getString("content"),
+                        result.getDouble("score")),
+                vectorLiteral(embedding),
+                vectorLiteral(embedding),
+                limit);
+    }
+
+    private List<WorkspaceRole> roles(Object array) {
+        String[] values = (String[]) array;
+        return java.util.Arrays.stream(values).map(WorkspaceRole::valueOf).toList();
+    }
+
+    static String arrayLiteral(List<String> values) {
+        return "{" + String.join(",", values) + "}";
+    }
+
+    static String vectorLiteral(List<Float> values) {
+        return "[" + values.stream().map(Float::toString).collect(java.util.stream.Collectors.joining(",")) + "]";
+    }
+
+    public record DocumentView(
+            UUID id,
+            String title,
+            List<WorkspaceRole> allowedRoles,
+            int chunkCount,
+            String createdAt) {
+        public DocumentView(UUID id, String title, List<WorkspaceRole> allowedRoles, int chunkCount) {
+            this(id, title, allowedRoles, chunkCount, null);
+        }
+    }
+}
