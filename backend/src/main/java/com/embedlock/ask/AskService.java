@@ -38,8 +38,15 @@ public class AskService {
                     .toList();
             auditService.complete(user, auditId, documentIds);
             return new AskResponse(auditId, answer, sources);
-        } catch (ModelProviderException exception) {
-            auditService.fail(user, auditId, "MODEL_PROVIDER_UNAVAILABLE");
+        } catch (RuntimeException exception) {
+            String errorCode = exception instanceof ModelProviderException
+                    ? "MODEL_PROVIDER_UNAVAILABLE"
+                    : "REQUEST_FAILED";
+            try {
+                auditService.fail(user, auditId, errorCode);
+            } catch (RuntimeException auditException) {
+                exception.addSuppressed(auditException);
+            }
             throw exception;
         }
     }

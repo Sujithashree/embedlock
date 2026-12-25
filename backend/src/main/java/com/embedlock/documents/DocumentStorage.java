@@ -65,15 +65,16 @@ public class DocumentStorage {
         tenantContext.activate(user);
         return jdbcTemplate.query(
                 """
-                SELECT id, title, allowed_roles, created_at
-                FROM document
-                ORDER BY created_at DESC
+                SELECT d.id, d.title, d.allowed_roles, d.created_at,
+                       (SELECT count(*) FROM document_chunks c WHERE c.document_id = d.id) AS chunk_count
+                FROM document d
+                ORDER BY d.created_at DESC
                 """,
                 (result, row) -> new DocumentView(
                         result.getObject("id", UUID.class),
                         result.getString("title"),
                         roles(result.getArray("allowed_roles").getArray()),
-                        0,
+                        result.getInt("chunk_count"),
                         result.getTimestamp("created_at").toInstant().toString()));
     }
 
@@ -110,7 +111,7 @@ public class DocumentStorage {
     }
 
     static String vectorLiteral(List<Float> values) {
-        return "[" + values.stream().map(Float::toString).collect(java.util.stream.Collectors.joining(",")) + "]";
+        return "[" + values.stream().map(value -> value.toString()).collect(java.util.stream.Collectors.joining(",")) + "]";
     }
 
     public record DocumentView(
