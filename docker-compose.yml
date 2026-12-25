@@ -1,16 +1,43 @@
-version: '3.8'
 services:
-  postgres:
+  db:
     image: pgvector/pgvector:pg16
-    container_name: embedlock-db
     environment:
+      POSTGRES_USER: embedlock_owner
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:-local-owner-password-change-me}
       POSTGRES_DB: embedlock
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-    ports:
-      - "5432:5432"
+      EMBEDLOCK_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-local-app-password-change-me}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/01-create-app-role.sh:/docker-entrypoint-initdb.d/01-create-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U embedlock_owner -d embedlock"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/embedlock
+      DB_USER: embedlock_app
+      DB_PASSWORD: ${POSTGRES_APP_PASSWORD:-local-app-password-change-me}
+      FLYWAY_DB_URL: jdbc:postgresql://db:5432/embedlock
+      FLYWAY_DB_USER: embedlock_owner
+      FLYWAY_DB_PASSWORD: ${POSTGRES_OWNER_PASSWORD:-local-owner-password-change-me}
+      JWT_SECRET: ${JWT_SECRET:-local-only-change-this-secret-to-a-random-32-byte-or-longer-value}
+      EMBEDLOCK_SEED_DEMO: ${EMBEDLOCK_SEED_DEMO:-true}
+      EMBEDLOCK_DEMO_PASSWORD: ${EMBEDLOCK_DEMO_PASSWORD:-ChangeThisDemoPassword!}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+    depends_on:
+      db:
+        condition: service_healthy
+
+    ports:
+      - "8080:8080"
 
 volumes:
   pgdata:
