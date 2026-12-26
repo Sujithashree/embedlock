@@ -54,6 +54,28 @@ appropriate for your organization.
 - `GET /api/audit` — list the caller's recent queries (ADMIN can see the org).
 - `GET /api/health` — application health.
 
+### Try the API
+
+Log in with the seeded admin account, copy the returned `token`, and use it to
+upload a document and ask a question:
+
+```sh
+curl -sS http://localhost:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@embedlock.local","password":"ChangeThisDemoPassword!"}'
+
+TOKEN='paste-token-here'
+curl -sS http://localhost:8080/api/documents \
+  -H "Authorization: Bearer $TOKEN" \
+  -F 'file=@notes.md' \
+  -F 'allowedRoles=READER'
+
+curl -sS http://localhost:8080/api/ask \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"What does the document say?"}'
+```
+
 ## Configuration
 
 See `.env.example` for the database, JWT, demo-seed, and model-provider
