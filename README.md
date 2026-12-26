@@ -7,7 +7,7 @@ vector search returns them.
 
 ## Stack
 
-- Java 17, Spring Boot, Maven, Spring Security, JWT
+- Java 25, Spring Boot, Maven, Spring Security, JWT
 - PostgreSQL with the pgvector extension
 - OpenAI-compatible embeddings and chat completions
 
