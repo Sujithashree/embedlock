@@ -117,6 +117,7 @@ const navItems = [
   ['ask', 'Ask documents', 'spark'],
   ['documents', 'Documents', 'file'],
   ['audit', 'Query history', 'clock'],
+  ['account', 'My account', 'lock'],
 ];
 
 function nav() {
@@ -202,9 +203,14 @@ function usersView() {
   const users = state.users || [];
   const rows = users.map((user) => `<tr><td><strong>${escapeHtml(user.email)}</strong></td><td><div class="chips">${roleChips(user.roles || [])}</div></td><td>${dateLabel(user.createdAt)}</td></tr>`).join('');
   return `${heading('Workspace access', 'People', 'Add teammates and choose the roles they use to access documents.')}
-    <div class="upload-grid"><section class="panel"><div class="panel-heading"><h2>Add a teammate</h2></div><form id="user-form"><div class="field"><label for="new-email">Work email</label><input id="new-email" name="email" type="email" autocomplete="off" maxlength="254" placeholder="teammate@company.com" required></div><div class="field"><label for="new-password">Initial password</label><input id="new-password" name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="At least 12 characters" required></div><div class="field"><label>Workspace roles</label><div class="role-select"><label class="role-option"><input type="checkbox" name="roles" value="READER" checked> Reader</label><label class="role-option"><input type="checkbox" name="roles" value="EDITOR"> Editor</label><label class="role-option"><input type="checkbox" name="roles" value="ADMIN"> Admin</label></div></div><button class="button" type="submit" ${state.busy ? 'disabled' : ''}>${icon('users')}${state.busy ? 'Adding…' : 'Add teammate'}</button></form></section>
-    <section class="panel"><div class="panel-heading"><h2>Update your password</h2></div><form id="password-form"><div class="field"><label for="current-password">Current password</label><input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required></div><div class="field"><label for="new-password-own">New password</label><input id="new-password-own" name="newPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></div><button class="button secondary" type="submit" ${state.busy ? 'disabled' : ''}>Update password</button></form></section></div>
+    <section class="panel"><div class="panel-heading"><h2>Add a teammate</h2></div><form id="user-form"><div class="field"><label for="new-email">Work email</label><input id="new-email" name="email" type="email" autocomplete="off" maxlength="254" placeholder="teammate@company.com" required></div><div class="field"><label for="new-password">Initial password</label><input id="new-password" name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="At least 12 characters" required></div><div class="field"><label>Workspace roles</label><div class="role-select"><label class="role-option"><input type="checkbox" name="roles" value="READER" checked> Reader</label><label class="role-option"><input type="checkbox" name="roles" value="EDITOR"> Editor</label><label class="role-option"><input type="checkbox" name="roles" value="ADMIN"> Admin</label></div></div><button class="button" type="submit" ${state.busy ? 'disabled' : ''}>${icon('users')}${state.busy ? 'Adding…' : 'Add teammate'}</button></form></section>
     <section class="panel" style="margin-top:16px"><div class="panel-heading"><h2>Workspace members <span class="muted">(${users.length})</span></h2></div>${users.length ? `<div class="table-wrap"><table><thead><tr><th>Account</th><th>Roles</th><th>Added</th></tr></thead><tbody>${rows}</tbody></table></div>` : emptyState('users', 'No workspace members', 'Add a teammate to give them access.')}</section>`;
+}
+
+function accountView() {
+  return `${heading('Account settings', 'My account', 'Your workspace account and password settings.')}
+    <div class="upload-grid"><section class="panel"><div class="panel-heading"><h2>Profile</h2></div><div class="doc-row"><div class="doc-main"><span class="avatar">${escapeHtml((state.email.split('@')[0][0] || 'U').toUpperCase())}</span><div><div class="doc-title">${escapeHtml(state.email)}</div><div class="doc-meta">${escapeHtml(state.roles.map(titleCase).join(' · '))}</div></div></div></div></section>
+    <section class="panel"><div class="panel-heading"><h2>Update password</h2></div><form id="password-form"><div class="field"><label for="current-password">Current password</label><input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required></div><div class="field"><label for="new-password-own">New password</label><input id="new-password-own" name="newPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></div><button class="button secondary" type="submit" ${state.busy ? 'disabled' : ''}>Update password</button></form></section></div>`;
 }
 
 function render() {
@@ -213,7 +219,7 @@ function render() {
     document.querySelector('#login-form')?.addEventListener('submit', handleLogin);
     return;
   }
-  const views = { overview: overviewView, documents: documentsView, ask: askView, audit: auditView, users: usersView };
+  const views = { overview: overviewView, documents: documentsView, ask: askView, audit: auditView, users: usersView, account: accountView };
   app.innerHTML = shell((views[state.page] || overviewView)());
   document.querySelectorAll('[data-page]').forEach((button) => button.addEventListener('click', () => {
     state.page = button.dataset.page;
