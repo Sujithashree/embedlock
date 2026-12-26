@@ -38,5 +38,13 @@ services:
     ports:
       - "8080:8080"
 
+  web:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
 volumes:
   pgdata:

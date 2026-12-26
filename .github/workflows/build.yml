@@ -24,3 +24,5 @@ jobs:
       - name: Build API
         working-directory: backend
         run: mvn --batch-mode --no-transfer-progress -DskipTests package
+      - name: Check frontend JavaScript syntax
+        run: node --check frontend/app.js

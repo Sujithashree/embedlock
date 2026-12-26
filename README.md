@@ -9,6 +9,7 @@ vector search returns them.
 
 - Java 25, Spring Boot, Maven, Spring Security, JWT
 - PostgreSQL with the pgvector extension
+- Static browser client served by Nginx
 - OpenAI-compatible embeddings and chat completions
 
 ## Run locally
@@ -16,11 +17,12 @@ vector search returns them.
 1. Copy `.env.example` to `.env` and set `OPENAI_API_KEY` (or configure an
    OpenAI-compatible endpoint and models).
 2. Run `docker compose up --build`.
-3. Check <http://localhost:8080/api/health>. The endpoint reports API and
-   database status and returns HTTP 503 when PostgreSQL is unavailable. The API
-   is available at `http://localhost:8080`; the optional demo accounts are
-   `admin@embedlock.local` and `reader@embedlock.local`; both use the password
-   configured by `EMBEDLOCK_DEMO_PASSWORD` (default: `ChangeThisDemoPassword!`).
+3. Open <http://localhost:5173>. The API is also available at
+   <http://localhost:8080>; its health endpoint reports API and database status
+   and returns HTTP 503 when PostgreSQL is unavailable. The optional demo
+   accounts are `admin@embedlock.local` and `reader@embedlock.local`; both use
+   the password configured by `EMBEDLOCK_DEMO_PASSWORD` (default:
+   `ChangeThisDemoPassword!`).
 
 The demo accounts and database passwords are for local development only.
 Disable demo seeding and replace all secrets before exposing an instance to a
@@ -43,18 +45,30 @@ The configured model provider receives only the question and chunks that
 passed database-level access control. Use a provider and data-handling policy
 appropriate for your organization.
 
+## Web app
+
+The web app includes workspace sign-in, role-aware document upload and search,
+grounded Q&A with source excerpts, recent query history, admin-managed member
+accounts, password updates, and connection status.
+It is served from the `web` container and proxies `/api` requests to the API, so
+the browser does not need a separate CORS configuration. Uploads accept UTF-8
+`.txt` and `.md` files up to 5 MiB.
+
 ## API
 
 - `POST /api/auth/login` — exchange email and password for a JWT.
+- `PUT /api/auth/password` — update the signed-in user's password.
+- `GET /api/users` — list workspace members (ADMIN only).
+- `POST /api/users` — create a workspace member (ADMIN only).
 - `POST /api/documents` — upload a text/Markdown file and assign allowed roles
   (ADMIN or EDITOR).
 - `GET /api/documents` — list documents visible under the current RLS context.
 - `POST /api/ask` — retrieve authorized chunks, generate a cited answer, and
   audit the query.
 - `GET /api/audit` — list the caller's recent queries (ADMIN can see the org).
-- `GET /api/health` — application health.
+- `GET /api/health` — application and database readiness.
 
-### Try the API
+### Try the API directly
 
 Log in with the seeded admin account, copy the returned `token`, and use it to
 upload a document and ask a question:
