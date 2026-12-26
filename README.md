@@ -16,8 +16,9 @@ vector search returns them.
 1. Copy `.env.example` to `.env` and set `OPENAI_API_KEY` (or configure an
    OpenAI-compatible endpoint and models).
 2. Run `docker compose up --build`.
-3. Check <http://localhost:8080/api/health>. The API is available at
-   `http://localhost:8080`; the optional demo accounts are
+3. Check <http://localhost:8080/api/health>. The endpoint reports API and
+   database status and returns HTTP 503 when PostgreSQL is unavailable. The API
+   is available at `http://localhost:8080`; the optional demo accounts are
    `admin@embedlock.local` and `reader@embedlock.local`; both use the password
    configured by `EMBEDLOCK_DEMO_PASSWORD` (default: `ChangeThisDemoPassword!`).
 
