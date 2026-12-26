@@ -49,10 +49,13 @@ appropriate for your organization.
 
 The web app includes workspace sign-in, role-aware document upload and search,
 grounded Q&A with source excerpts, recent query history, admin-managed member
-accounts, password updates, and connection status.
+accounts, password updates, instant document access changes, and connection
+status.
 It is served from the `web` container and proxies `/api` requests to the API, so
 the browser does not need a separate CORS configuration. Uploads accept UTF-8
-`.txt` and `.md` files up to 5 MiB.
+`.txt` and `.md` files up to 5 MiB. Admin access changes update the document
+and every existing chunk in one transaction, without re-uploading or
+re-embedding; each change is recorded in a separate permission audit log.
 
 ## API
 
@@ -60,6 +63,10 @@ the browser does not need a separate CORS configuration. Uploads accept UTF-8
 - `PUT /api/auth/password` — update the signed-in user's password.
 - `GET /api/users` — list workspace members (ADMIN only).
 - `POST /api/users` — create a workspace member (ADMIN only).
+- `PATCH /api/admin/documents/{id}/permissions` — update document and chunk
+  `allowedRoles` immediately (ADMIN only); permission changes are audited.
+- `GET /api/admin/documents/permission-audit` — list the latest 100 access
+  changes (ADMIN only).
 - `POST /api/documents` — upload a text/Markdown file and assign allowed roles
   (ADMIN or EDITOR).
 - `GET /api/documents` — list documents visible under the current RLS context.

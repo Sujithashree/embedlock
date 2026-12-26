@@ -8,6 +8,8 @@ const state = {
   page: 'overview',
   documents: [],
   audit: [],
+  permissionAudit: [],
+  permissionDocumentId: null,
   question: '',
   answer: null,
   busy: false,
@@ -173,11 +175,14 @@ function overviewView() {
 function documentsView() {
   const needle = state.filter.trim().toLowerCase();
   const docs = state.documents.filter((doc) => doc.title.toLowerCase().includes(needle));
-  const rows = docs.map((doc) => `<tr><td><strong>${escapeHtml(doc.title)}</strong></td><td>${Number(doc.chunkCount) || 0}</td><td><div class="chips">${roleChips(doc.allowedRoles || [])}</div></td><td>${dateLabel(doc.createdAt)}</td></tr>`).join('');
+  const canManage = state.roles.includes('ADMIN');
+  const rows = docs.map((doc) => `<tr><td><strong>${escapeHtml(doc.title)}</strong></td><td>${Number(doc.chunkCount) || 0}</td><td><div class="chips">${roleChips(doc.allowedRoles || [])}</div></td><td>${dateLabel(doc.createdAt)}</td>${canManage ? `<td><button type="button" class="text-link" data-permission-id="${escapeHtml(doc.id)}">Edit access</button></td>` : ''}</tr>`).join('');
+  const selectedDocument = state.documents.find((doc) => doc.id === state.permissionDocumentId);
+  const permissionDialog = canManage && selectedDocument ? `<div class="modal-backdrop" role="presentation"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="permission-title"><div class="panel-heading"><div><div class="kicker">Access control</div><h2 id="permission-title">Update document access</h2></div><button type="button" class="icon-button" data-action="close-permissions" aria-label="Close">${icon('close')}</button></div><p class="modal-copy">Changes apply to all existing chunks immediately. No re-upload or re-embedding is needed.</p><form id="permissions-form"><input type="hidden" name="documentId" value="${escapeHtml(selectedDocument.id)}"><div class="doc-title modal-document">${escapeHtml(selectedDocument.title)}</div><div class="field"><label>Allowed roles</label><div class="role-select">${['READER', 'EDITOR', 'ADMIN'].map((role) => `<label class="role-option"><input type="checkbox" name="allowedRoles" value="${role}" ${(selectedDocument.allowedRoles || []).includes(role) ? 'checked' : ''}> ${titleCase(role)}</label>`).join('')}</div></div><div class="modal-actions"><button type="button" class="button secondary" data-action="close-permissions">Cancel</button><button type="submit" class="button" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Updating…' : 'Save access'}</button></div></form></section></div>` : '';
   return `${heading('Knowledge base', 'Documents', 'Upload text and Markdown files your team can securely search.', `<label class="search-wrap">${icon('search')}<input class="search-input" id="doc-search" type="search" placeholder="Search documents" value="${escapeHtml(state.filter)}" aria-label="Search documents"></label>`)}
     <div class="upload-grid"><section class="panel"><div class="panel-heading"><h2>Add a document</h2></div><form id="upload-form"><div class="dropzone">${icon('upload', 'empty-icon')}<strong>Choose a text or Markdown file</strong><p>UTF-8 .txt or .md · Maximum size 5 MiB</p><input type="file" name="file" accept=".txt,.md,text/plain,text/markdown" required></div><div class="field" style="margin-top:18px"><label>Who can access this document?</label><div class="role-select"><label class="role-option"><input type="checkbox" name="allowedRoles" value="READER" checked> Reader</label><label class="role-option"><input type="checkbox" name="allowedRoles" value="EDITOR"> Editor</label><label class="role-option"><input type="checkbox" name="allowedRoles" value="ADMIN"> Admin</label></div></div><button class="button" type="submit" ${state.busy ? 'disabled' : ''}>${icon('upload')}${state.busy ? 'Uploading…' : 'Upload document'}</button></form></section>
     <section class="panel"><div class="panel-heading"><h2>How access works</h2></div><div class="doc-row"><div class="doc-main"><span class="stat-icon">${icon('lock')}</span><div><div class="doc-title">Private by default</div><div class="doc-meta">Documents are only returned to people whose role is allowed.</div></div></div></div><p class="muted" style="font-size:10px;line-height:1.7">Choose one or more roles for each upload. Search applies these permissions inside PostgreSQL before document text is sent to the model provider.</p></section></div>
-    <section class="panel" style="margin-top:16px"><div class="panel-heading"><h2>Your accessible documents <span class="muted">(${docs.length})</span></h2></div>${docs.length ? `<div class="table-wrap"><table><thead><tr><th>Document</th><th>Chunks</th><th>Allowed roles</th><th>Added</th></tr></thead><tbody>${rows}</tbody></table></div>` : emptyState('file', needle ? 'No matching documents' : 'Your library is ready', needle ? 'Try a different search term.' : 'Upload a .txt or .md file to start building your knowledge base.')}</section>`;
+    <section class="panel" style="margin-top:16px"><div class="panel-heading"><h2>Your accessible documents <span class="muted">(${docs.length})</span></h2></div>${docs.length ? `<div class="table-wrap"><table><thead><tr><th>Document</th><th>Chunks</th><th>Allowed roles</th><th>Added</th>${canManage ? '<th>Actions</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>` : emptyState('file', needle ? 'No matching documents' : 'Your library is ready', needle ? 'Try a different search term.' : 'Upload a .txt or .md file to start building your knowledge base.')}</section>${permissionDialog}`;
 }
 
 function sourceCards(sources = []) {
@@ -194,8 +199,10 @@ function askView() {
 
 function auditView() {
   const rows = state.audit.map((entry) => `<tr><td><div class="audit-query">${escapeHtml(entry.query)}</div>${entry.errorCode ? `<div class="doc-meta">${escapeHtml(entry.errorCode)}</div>` : ''}</td><td><span class="status ${entry.status === 'FAILED' ? 'failed' : entry.status === 'PROCESSING' ? 'processing' : ''}">${escapeHtml(titleCase(entry.status))}</span></td><td>${(entry.sourceDocumentIds || []).length}</td><td>${dateLabel(entry.createdAt)}</td></tr>`).join('');
+  const permissionRows = (state.permissionAudit || []).map((change) => `<tr><td><strong>${escapeHtml(change.actorEmail)}</strong><div class="doc-meta">${escapeHtml(change.documentId)}</div></td><td><div class="chips">${roleChips(change.previousRoles || [])}</div></td><td><div class="chips">${roleChips(change.allowedRoles || [])}</div></td><td>${Number(change.chunksUpdated) || 0}</td><td>${dateLabel(change.createdAt)}</td></tr>`).join('');
+  const permissionPanel = state.roles.includes('ADMIN') ? `<section class="panel" style="margin-top:16px"><div class="panel-heading"><h2>Document access changes</h2></div>${state.permissionAudit?.length ? `<div class="table-wrap"><table><thead><tr><th>Changed by / document</th><th>Previous roles</th><th>New roles</th><th>Chunks updated</th><th>Changed</th></tr></thead><tbody>${permissionRows}</tbody></table></div>` : emptyState('lock', 'No access changes yet', 'Admin permission changes will be recorded here.')}</section>` : '';
   return `${heading('Accountability', 'Query history', 'A private record of recent questions and the documents they used.')}
-    <section class="panel">${state.audit.length ? `<div class="table-wrap"><table><thead><tr><th>Question</th><th>Status</th><th>Sources</th><th>Asked</th></tr></thead><tbody>${rows}</tbody></table></div>` : emptyState('clock', 'No questions yet', 'Ask your document library and the activity will appear here.')}</section>`;
+    <section class="panel">${state.audit.length ? `<div class="table-wrap"><table><thead><tr><th>Question</th><th>Status</th><th>Sources</th><th>Asked</th></tr></thead><tbody>${rows}</tbody></table></div>` : emptyState('clock', 'No questions yet', 'Ask your document library and the activity will appear here.')}</section>${permissionPanel}`;
 }
 
 function usersView() {
@@ -227,7 +234,13 @@ function render() {
     render();
   }));
   document.querySelector('[data-action="logout"]')?.addEventListener('click', () => logout());
+  document.querySelectorAll('[data-action="close-permissions"]').forEach((button) => button.addEventListener('click', closePermissionEditor));
+  document.querySelectorAll('[data-permission-id]').forEach((button) => button.addEventListener('click', () => {
+    state.permissionDocumentId = button.dataset.permissionId;
+    render();
+  }));
   document.querySelector('#upload-form')?.addEventListener('submit', handleUpload);
+  document.querySelector('#permissions-form')?.addEventListener('submit', handlePermissionsUpdate);
   document.querySelector('#ask-form')?.addEventListener('submit', handleAsk);
   document.querySelector('#user-form')?.addEventListener('submit', handleCreateUser);
   document.querySelector('#password-form')?.addEventListener('submit', handlePasswordUpdate);
@@ -272,16 +285,51 @@ async function handleLogin(event) {
 
 async function refreshData() {
   try {
-    const [documents, audit, users] = await Promise.all([
+    const [documents, audit, users, permissionAudit] = await Promise.all([
       api('/api/documents'),
       api('/api/audit'),
       state.roles.includes('ADMIN') ? api('/api/users') : Promise.resolve([]),
+      state.roles.includes('ADMIN') ? api('/api/admin/documents/permission-audit') : Promise.resolve([]),
     ]);
     state.documents = documents || [];
     state.audit = audit || [];
     state.users = users || [];
+    state.permissionAudit = permissionAudit || [];
   } catch (error) {
     state.notice = error.message;
+  }
+}
+
+function closePermissionEditor() {
+  state.permissionDocumentId = null;
+  render();
+}
+
+async function handlePermissionsUpdate(event) {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const documentId = form.get('documentId');
+  const allowedRoles = form.getAll('allowedRoles');
+  if (!allowedRoles.length) return setNotice('Choose at least one role for this document.');
+  state.busy = true;
+  state.notice = '';
+  render();
+  try {
+    const result = await api(`/api/admin/documents/${encodeURIComponent(documentId)}/permissions`, {
+      method: 'PATCH',
+      body: { allowedRoles },
+    });
+    state.permissionDocumentId = null;
+    state.notice = `Access updated. ${result.chunksUpdated} document chunk${result.chunksUpdated === 1 ? '' : 's'} changed.`;
+    state.noticeType = 'success';
+    await refreshData();
+  } catch (error) {
+    state.notice = error.message;
+    state.noticeType = 'error';
+  } finally {
+    state.busy = false;
+    render();
+    window.setTimeout(() => { state.notice = ''; render(); }, 4200);
   }
 }
 
