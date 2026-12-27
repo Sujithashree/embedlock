@@ -14,6 +14,10 @@ vector search returns them.
 
 ## Run locally
 
+You need Docker Engine with the Docker Compose plugin. The stack builds the API
+with Java 25 and serves the browser client with Nginx; neither Java nor Maven
+needs to be installed on the host.
+
 1. Copy `.env.example` to `.env` and set `OPENAI_API_KEY` (or configure an
    OpenAI-compatible endpoint and models).
 2. Run `docker compose up --build`.
@@ -27,6 +31,15 @@ vector search returns them.
 The demo accounts and database passwords are for local development only.
 Disable demo seeding and replace all secrets before exposing an instance to a
 network. The app accepts UTF-8 `.txt` and `.md` files up to 5 MiB.
+
+To stop the services, run `docker compose down`. To also delete the local
+database volume and its data, run `docker compose down --volumes`.
+
+If the page opens but reports a connection issue, check `docker compose ps`
+and `docker compose logs api db`. The API health endpoint returns HTTP 503
+until PostgreSQL is ready. Asking questions also requires a working model
+provider configuration; login, uploads, and document listing do not require an
+API key.
 
 ## Security model
 
