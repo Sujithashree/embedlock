@@ -4,10 +4,12 @@ import com.embedlock.model.RetrievedChunk;
 import com.embedlock.security.AuthenticatedUser;
 import com.embedlock.security.TenantContext;
 import com.embedlock.security.WorkspaceRole;
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,22 +45,32 @@ public class DocumentStorage {
                 user.id(),
                 title,
                 rolesArray);
-        jdbcTemplate.batchUpdate(
-                """
+        String insertChunkSql = """
                 INSERT INTO document_chunks
                     (organization_id, document_id, chunk_index, content, embedding, allowed_roles)
                 VALUES (?, ?, ?, ?, ?::vector, ?::text[])
-                """,
-                IntStream.range(0, chunks.size()).boxed().toList(),
-                100,
-                (statement, index) -> {
+                """;
+        List<Integer> indices = IntStream.range(0, chunks.size()).boxed().toList();
+        for (int start = 0; start < indices.size(); start += 100) {
+            List<Integer> batch = indices.subList(start, Math.min(start + 100, indices.size()));
+            jdbcTemplate.batchUpdate(insertChunkSql, new BatchPreparedStatementSetter() {
+                @Override
+                public void setValues(PreparedStatement statement, int position) throws java.sql.SQLException {
+                    int index = batch.get(position);
                     statement.setObject(1, user.organizationId());
                     statement.setObject(2, documentId);
                     statement.setInt(3, index);
                     statement.setString(4, chunks.get(index));
                     statement.setString(5, vectorLiteral(embeddings.get(index)));
                     statement.setString(6, rolesArray);
-                });
+                }
+
+                @Override
+                public int getBatchSize() {
+                    return batch.size();
+                }
+            });
+        }
         return new DocumentView(documentId, title, allowedRoles, chunks.size());
     }
 

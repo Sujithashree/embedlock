@@ -1,11 +1,12 @@
 server:
   port: 8080
-  error:
-    include-message: never
 
 spring:
   application:
     name: embedlock-api
+  web:
+    error:
+      include-message: never
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/embedlock}
     username: ${DB_USER:embedlock_app}
