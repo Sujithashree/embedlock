@@ -134,6 +134,15 @@ td strong { color: #2c4037; font-size: 11px; }
 .dropzone strong { display: block; font: 600 12px Manrope; color: #354a3d; }
 .dropzone p { color: #8b9990; font-size: 10px; margin: 6px 0 13px; }
 .dropzone input { display: block; width: 100%; max-width: 260px; margin: auto; color: #77877d; font-size: 10px; }
+.upload-feedback { margin-top: 12px; color: #638060; font-size: 10px; }
+.upload-results { display: grid; gap: 7px; list-style: none; margin: 12px 0 0; padding: 0; }
+.upload-results li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: #f4f8f1; font-size: 10px; }
+.upload-results li strong { color: #405649; overflow-wrap: anywhere; }
+.upload-results li span { color: #6d7d72; line-height: 1.5; }
+.upload-results .upload-failed { background: #fbf1ef; }
+.upload-results .upload-failed span { color: #a4574b; }
+.export-button { display: inline-flex; align-items: center; gap: 7px; }
+.export-button .icon { width: 14px; height: 14px; }
 .role-select { display: flex; gap: 8px; flex-wrap: wrap; }
 .role-option { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #dfe7df; border-radius: 8px; padding: 8px 10px; color: #617067; font-size: 10px; }
 .role-option input { accent-color: #507d58; }
@@ -206,6 +215,7 @@ td strong { color: #2c4037; font-size: 11px; }
   .search-wrap { width: 100%; }
   .page-heading.with-search { display: block; }
   .page-heading.with-search .search-wrap { margin-top: 15px; }
+  .page-heading.with-search .export-button { margin-top: 15px; }
   .panel { padding: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }

@@ -21,6 +21,8 @@ const state = {
   audit: [],
   permissionAudit: [],
   permissionDocumentId: null,
+  uploadProgress: null,
+  uploadResults: [],
   question: '',
   answer: null,
   busy: false,
@@ -191,9 +193,14 @@ function documentsView() {
   const hasActions = canManage || canDelete;
   const rows = docs.map((doc) => `<tr><td><strong>${escapeHtml(doc.title)}</strong></td><td>${Number(doc.chunkCount) || 0}</td><td><div class="chips">${roleChips(doc.allowedRoles || [])}</div></td><td>${dateLabel(doc.createdAt)}</td>${hasActions ? `<td class="row-actions">${canManage ? `<button type="button" class="text-link" data-permission-id="${escapeHtml(doc.id)}">Edit access</button>` : ''}${canDelete ? `<button type="button" class="text-link danger-link" data-delete-id="${escapeHtml(doc.id)}" ${state.busy ? 'disabled' : ''}>Delete</button>` : ''}</td>` : ''}</tr>`).join('');
   const selectedDocument = state.documents.find((doc) => doc.id === state.permissionDocumentId);
+  const uploadFeedback = state.uploadProgress
+    ? `<div class="upload-feedback" role="status">Uploading ${state.uploadProgress.current} of ${state.uploadProgress.total}: ${escapeHtml(state.uploadProgress.fileName)}</div>`
+    : state.uploadResults.length
+      ? `<ul class="upload-results" aria-label="Batch upload results">${state.uploadResults.map((result) => `<li class="${result.ok ? 'upload-ok' : 'upload-failed'}"><strong>${escapeHtml(result.name)}</strong><span>${escapeHtml(result.message)}</span></li>`).join('')}</ul>`
+      : '';
   const permissionDialog = canManage && selectedDocument ? `<div class="modal-backdrop" role="presentation"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="permission-title"><div class="panel-heading"><div><div class="kicker">Access control</div><h2 id="permission-title">Update document access</h2></div><button type="button" class="icon-button" data-action="close-permissions" aria-label="Close">${icon('close')}</button></div><p class="modal-copy">Changes apply to all existing chunks immediately. No re-upload or re-embedding is needed.</p><form id="permissions-form"><input type="hidden" name="documentId" value="${escapeHtml(selectedDocument.id)}"><div class="doc-title modal-document">${escapeHtml(selectedDocument.title)}</div><div class="field"><label>Allowed roles</label><div class="role-select">${['READER', 'EDITOR', 'ADMIN'].map((role) => `<label class="role-option"><input type="checkbox" name="allowedRoles" value="${role}" ${(selectedDocument.allowedRoles || []).includes(role) ? 'checked' : ''}> ${titleCase(role)}</label>`).join('')}</div></div><div class="modal-actions"><button type="button" class="button secondary" data-action="close-permissions">Cancel</button><button type="submit" class="button" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Updating…' : 'Save access'}</button></div></form></section></div>` : '';
   return `${heading('Knowledge base', 'Documents', 'Upload text and Markdown files your team can securely search.', `<label class="search-wrap">${icon('search')}<input class="search-input" id="doc-search" type="search" placeholder="Search documents" value="${escapeHtml(state.filter)}" aria-label="Search documents"></label>`)}
-    <div class="upload-grid"><section class="panel"><div class="panel-heading"><h2>Add a document</h2></div><form id="upload-form"><div class="dropzone">${icon('upload', 'empty-icon')}<strong>Choose a text or Markdown file</strong><p>UTF-8 .txt or .md · Maximum size 5 MiB</p><input type="file" name="file" accept=".txt,.md,text/plain,text/markdown" required></div><div class="field" style="margin-top:18px"><label>Who can access this document?</label><div class="role-select"><label class="role-option"><input type="checkbox" name="allowedRoles" value="READER" checked> Reader</label><label class="role-option"><input type="checkbox" name="allowedRoles" value="EDITOR"> Editor</label><label class="role-option"><input type="checkbox" name="allowedRoles" value="ADMIN"> Admin</label></div></div><button class="button" type="submit" ${state.busy ? 'disabled' : ''}>${icon('upload')}${state.busy ? 'Uploading…' : 'Upload document'}</button></form></section>
+    <div class="upload-grid"><section class="panel"><div class="panel-heading"><h2>Add documents</h2></div><form id="upload-form"><div class="dropzone">${icon('upload', 'empty-icon')}<strong>Choose text or Markdown files</strong><p>UTF-8 .txt or .md · Maximum size 5 MiB each</p><input type="file" name="file" accept=".txt,.md,text/plain,text/markdown" multiple required ${state.busy ? 'disabled' : ''}></div><div class="field" style="margin-top:18px"><label>Who can access these documents?</label><div class="role-select"><label class="role-option"><input type="checkbox" name="allowedRoles" value="READER" checked> Reader</label><label class="role-option"><input type="checkbox" name="allowedRoles" value="EDITOR"> Editor</label><label class="role-option"><input type="checkbox" name="allowedRoles" value="ADMIN"> Admin</label></div></div><button class="button" type="submit" ${state.busy ? 'disabled' : ''}>${icon('upload')}${state.busy ? 'Uploading…' : 'Upload selected files'}</button>${uploadFeedback}</form></section>
     <section class="panel"><div class="panel-heading"><h2>How access works</h2></div><div class="doc-row"><div class="doc-main"><span class="stat-icon">${icon('lock')}</span><div><div class="doc-title">Private by default</div><div class="doc-meta">Documents are only returned to people whose role is allowed.</div></div></div></div><p class="muted" style="font-size:10px;line-height:1.7">Choose one or more roles for each upload. Search applies these permissions inside PostgreSQL before document text is sent to the model provider.</p></section></div>
     <section class="panel" style="margin-top:16px"><div class="panel-heading"><h2>Your accessible documents <span class="muted">(${docs.length})</span></h2></div>${docs.length ? `<div class="table-wrap"><table><thead><tr><th>Document</th><th>Chunks</th><th>Allowed roles</th><th>Added</th>${hasActions ? '<th>Actions</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>` : emptyState('file', needle ? 'No matching documents' : 'Your library is ready', needle ? 'Try a different search term.' : 'Upload a .txt or .md file to start building your knowledge base.')}</section>${permissionDialog}`;
 }
@@ -214,7 +221,8 @@ function auditView() {
   const rows = state.audit.map((entry) => `<tr><td><div class="audit-query">${escapeHtml(entry.query)}</div>${entry.errorCode ? `<div class="doc-meta">${escapeHtml(entry.errorCode)}</div>` : ''}</td><td><span class="status ${entry.status === 'FAILED' ? 'failed' : entry.status === 'PROCESSING' ? 'processing' : ''}">${escapeHtml(titleCase(entry.status))}</span></td><td>${(entry.sourceDocumentIds || []).length}</td><td>${dateLabel(entry.createdAt)}</td></tr>`).join('');
   const permissionRows = (state.permissionAudit || []).map((change) => `<tr><td><strong>${escapeHtml(change.actorEmail)}</strong><div class="doc-meta">${escapeHtml(change.documentId)}</div></td><td><div class="chips">${roleChips(change.previousRoles || [])}</div></td><td><div class="chips">${roleChips(change.allowedRoles || [])}</div></td><td>${Number(change.chunksUpdated) || 0}</td><td>${dateLabel(change.createdAt)}</td></tr>`).join('');
   const permissionPanel = state.roles.includes('ADMIN') ? `<section class="panel" style="margin-top:16px"><div class="panel-heading"><h2>Document access changes</h2></div>${state.permissionAudit?.length ? `<div class="table-wrap"><table><thead><tr><th>Changed by / document</th><th>Previous roles</th><th>New roles</th><th>Chunks updated</th><th>Changed</th></tr></thead><tbody>${permissionRows}</tbody></table></div>` : emptyState('lock', 'No access changes yet', 'Admin permission changes will be recorded here.')}</section>` : '';
-  return `${heading('Accountability', 'Query history', 'A private record of recent questions and the documents they used.')}
+  const exportButton = state.audit.length ? `<button class="button secondary export-button" type="button" data-action="export-audit">Export CSV ${icon('arrow')}</button>` : '';
+  return `${heading('Accountability', 'Query history', 'A private record of recent questions and the documents they used.', exportButton)}
     <section class="panel">${state.audit.length ? `<div class="table-wrap"><table><thead><tr><th>Question</th><th>Status</th><th>Sources</th><th>Asked</th></tr></thead><tbody>${rows}</tbody></table></div>` : emptyState('clock', 'No questions yet', 'Ask your document library and the activity will appear here.')}</section>${permissionPanel}`;
 }
 
@@ -255,6 +263,7 @@ function render() {
   document.querySelectorAll('[data-delete-id]').forEach((button) => button.addEventListener('click', () => {
     handleDeleteDocument(button.dataset.deleteId);
   }));
+  document.querySelector('[data-action="export-audit"]')?.addEventListener('click', exportAuditCsv);
   document.querySelector('#upload-form')?.addEventListener('submit', handleUpload);
   document.querySelector('#permissions-form')?.addEventListener('submit', handlePermissionsUpdate);
   document.querySelector('#ask-form')?.addEventListener('submit', handleAsk);
@@ -422,29 +431,64 @@ async function handlePasswordUpdate(event) {
 async function handleUpload(event) {
   event.preventDefault();
   const form = event.currentTarget;
-  const file = form.elements.file.files[0];
+  const files = [...form.elements.file.files];
   const roles = [...form.querySelectorAll('input[name="allowedRoles"]:checked')].map((item) => item.value);
-  if (!file) return;
-  if (!roles.length) return setNotice('Choose at least one role for this document.');
-  const payload = new FormData();
-  payload.append('file', file);
-  payload.append('allowedRoles', roles.join(','));
+  if (!files.length) return setNotice('Choose at least one file to upload.');
+  if (!roles.length) return setNotice('Choose at least one role for these documents.');
   state.busy = true;
   state.notice = '';
-  render();
-  try {
-    await api('/api/documents', { method: 'POST', body: payload });
-    state.noticeType = 'success';
-    state.notice = `${file.name} was added to your knowledge base.`;
-    await refreshData();
-  } catch (error) {
-    state.noticeType = 'error';
-    state.notice = error.message;
-  } finally {
-    state.busy = false;
+  state.uploadResults = [];
+  for (const [index, file] of files.entries()) {
+    state.uploadProgress = { current: index + 1, total: files.length, fileName: file.name };
     render();
-    window.setTimeout(() => { state.notice = ''; render(); }, 4200);
+    const payload = new FormData();
+    payload.append('file', file);
+    payload.append('allowedRoles', roles.join(','));
+    try {
+      await api('/api/documents', { method: 'POST', body: payload });
+      state.uploadResults.push({ name: file.name, ok: true, message: 'Added to your knowledge base.' });
+    } catch (error) {
+      state.uploadResults.push({ name: file.name, ok: false, message: error.message });
+    }
   }
+  state.uploadProgress = null;
+  await refreshData();
+  const uploaded = state.uploadResults.filter((result) => result.ok).length;
+  state.noticeType = uploaded === files.length ? 'success' : 'error';
+  state.notice = `${uploaded} of ${files.length} file${files.length === 1 ? '' : 's'} uploaded.`;
+  state.busy = false;
+  render();
+  window.setTimeout(() => { state.notice = ''; render(); }, 4200);
+}
+
+function exportAuditCsv() {
+  if (!state.audit.length) return;
+  const cell = (value) => {
+    let text = String(value ?? '');
+    if (/^[\t\r ]*[=+\-@]/.test(text)) text = `'${text}`;
+    return `"${text.replaceAll('"', '""')}"`;
+  };
+  const columns = ['Question', 'Status', 'Source count', 'Source document IDs', 'Error code', 'Asked at'];
+  const rows = state.audit.map((entry) => [
+    entry.query,
+    entry.status,
+    (entry.sourceDocumentIds || []).length,
+    (entry.sourceDocumentIds || []).join('; '),
+    entry.errorCode || '',
+    entry.createdAt || '',
+  ]);
+  const csv = [columns, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `embedlock-query-history-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  state.notice = `Exported ${rows.length} query history entr${rows.length === 1 ? 'y' : 'ies'}.`;
+  state.noticeType = 'success';
+  render();
 }
 
 async function handleAsk(event) {
@@ -476,6 +520,8 @@ function logout(showNotice = true) {
   state.users = [];
   state.permissionAudit = [];
   state.permissionDocumentId = null;
+  state.uploadProgress = null;
+  state.uploadResults = [];
   state.answer = null;
   state.question = '';
   state.filter = '';

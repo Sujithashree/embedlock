@@ -61,14 +61,16 @@ appropriate for your organization.
 ## Web app
 
 The web app includes workspace sign-in, role-aware document upload and search,
-grounded Q&A with source excerpts, recent query history, admin-managed member
-accounts, password updates, instant document access changes, document deletion
-for admins and editors, and connection status.
+grounded Q&A with source excerpts, batch uploads with per-file results, query
+history export to CSV, admin-managed member accounts, password updates, instant
+document access changes, document deletion for admins and editors, and
+connection status.
 It is served from the `web` container and proxies `/api` requests to the API, so
-the browser does not need a separate CORS configuration. Uploads accept UTF-8
-`.txt` and `.md` files up to 5 MiB. Admin access changes update the document
-and every existing chunk in one transaction, without re-uploading or
-re-embedding; each change is recorded in a separate permission audit log.
+the browser does not need a separate CORS configuration. Uploads accept one or
+more UTF-8 `.txt` and `.md` files up to 5 MiB each. Query history can be
+downloaded as a CSV file. Admin access changes update the document and every
+existing chunk in one transaction, without re-uploading or re-embedding; each
+change is recorded in a separate permission audit log.
 
 ## API
 
