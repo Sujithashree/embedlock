@@ -119,7 +119,7 @@ function loginView() {
         <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@company.com" required value="${escapeHtml(document.querySelector('#email')?.value || '')}"></div>
         <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>
         <button class="button full" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Signing in…' : `Sign in ${icon('arrow')}`}</button>
-        <div class="demo-note">${icon('lock')}<span><strong>Local demo account</strong>admin@embedlock.local · ChangeThisDemoPassword!</span></div>
+        <div class="demo-note">${icon('lock')}<span><strong>Local demo access</strong>See the README for the account email and configured demo password.</span></div>
       </form>
     </section>
   </main>`;
