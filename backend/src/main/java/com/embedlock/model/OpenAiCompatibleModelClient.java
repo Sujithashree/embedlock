@@ -20,12 +20,11 @@ public class OpenAiCompatibleModelClient implements ModelClient {
     private final String chatModel;
 
     public OpenAiCompatibleModelClient(
-            RestClient.Builder builder,
             @Value("${embedlock.model.base-url}") String baseUrl,
             @Value("${embedlock.model.api-key}") String apiKey,
             @Value("${embedlock.model.embedding-model}") String embeddingModel,
             @Value("${embedlock.model.chat-model}") String chatModel) {
-        this.client = builder.baseUrl(baseUrl).build();
+        this.client = RestClient.builder().baseUrl(baseUrl).build();
         this.apiKey = apiKey;
         this.embeddingModel = embeddingModel;
         this.chatModel = chatModel;

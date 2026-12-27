@@ -1,0 +1,12 @@
+{
+  "properties": [
+    { "name": "embedlock.jwt.secret", "type": "java.lang.String", "description": "Signing key used for workspace JWTs." },
+    { "name": "embedlock.jwt.expiration", "type": "java.time.Duration", "description": "Lifetime of issued workspace JWTs." },
+    { "name": "embedlock.demo.seed", "type": "java.lang.Boolean", "description": "Whether local demo accounts are created at startup." },
+    { "name": "embedlock.demo.password", "type": "java.lang.String", "description": "Password assigned to locally seeded demo accounts." },
+    { "name": "embedlock.model.base-url", "type": "java.lang.String", "description": "OpenAI-compatible model API base URL." },
+    { "name": "embedlock.model.api-key", "type": "java.lang.String", "description": "Credential for the configured model provider." },
+    { "name": "embedlock.model.embedding-model", "type": "java.lang.String", "description": "Embedding model name." },
+    { "name": "embedlock.model.chat-model", "type": "java.lang.String", "description": "Chat completion model name." }
+  ]
+}
