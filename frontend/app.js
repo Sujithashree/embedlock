@@ -1,10 +1,21 @@
 const app = document.querySelector('#app');
 const tokenKey = 'embedlock.token';
 
+function readStoredRoles() {
+  try {
+    const roles = JSON.parse(localStorage.getItem('embedlock.roles') || '[]');
+    return Array.isArray(roles)
+      ? roles.filter((role) => ['ADMIN', 'EDITOR', 'READER'].includes(role))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 const state = {
   token: localStorage.getItem(tokenKey),
   email: localStorage.getItem('embedlock.email') || '',
-  roles: JSON.parse(localStorage.getItem('embedlock.roles') || '[]'),
+  roles: readStoredRoles(),
   page: 'overview',
   documents: [],
   audit: [],
@@ -435,7 +446,13 @@ function logout(showNotice = true) {
   state.roles = [];
   state.documents = [];
   state.audit = [];
+  state.users = [];
+  state.permissionAudit = [];
+  state.permissionDocumentId = null;
   state.answer = null;
+  state.question = '';
+  state.filter = '';
+  state.page = 'overview';
   state.notice = showNotice ? 'You have signed out.' : '';
   localStorage.removeItem(tokenKey);
   localStorage.removeItem('embedlock.email');
