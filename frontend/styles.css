@@ -160,6 +160,10 @@ td strong { color: #2c4037; font-size: 11px; }
 .modal-copy { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 10px 0 16px; }
 .modal-document { overflow-wrap: anywhere; padding: 11px; border-radius: 8px; background: #f6f8f4; margin-bottom: 16px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 19px; }
+.row-actions { white-space: nowrap; }
+.row-actions .text-link + .text-link { margin-left: 12px; }
+.danger-link { color: #a83c36; }
+.danger-link:hover { color: #7e2824; }
 .muted { color: var(--muted); }
 .loading { opacity: .6; pointer-events: none; }
 

@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -58,6 +59,10 @@ public class DocumentService {
 
     public List<DocumentStorage.DocumentView> list(AuthenticatedUser user) {
         return storage.list(user);
+    }
+
+    public void delete(AuthenticatedUser user, UUID documentId) {
+        storage.delete(user, documentId);
     }
 
     private List<WorkspaceRole> parseRoles(String input) {

@@ -62,8 +62,8 @@ appropriate for your organization.
 
 The web app includes workspace sign-in, role-aware document upload and search,
 grounded Q&A with source excerpts, recent query history, admin-managed member
-accounts, password updates, instant document access changes, and connection
-status.
+accounts, password updates, instant document access changes, document deletion
+for admins and editors, and connection status.
 It is served from the `web` container and proxies `/api` requests to the API, so
 the browser does not need a separate CORS configuration. Uploads accept UTF-8
 `.txt` and `.md` files up to 5 MiB. Admin access changes update the document
@@ -83,6 +83,8 @@ re-embedding; each change is recorded in a separate permission audit log.
 - `POST /api/documents` — upload a text/Markdown file and assign allowed roles
   (ADMIN or EDITOR).
 - `GET /api/documents` — list documents visible under the current RLS context.
+- `DELETE /api/documents/{id}` — delete a visible document and its chunks
+  (ADMIN or EDITOR).
 - `POST /api/ask` — retrieve authorized chunks, generate a cited answer, and
   audit the query.
 - `GET /api/audit` — list the caller's recent queries (ADMIN can see the org).

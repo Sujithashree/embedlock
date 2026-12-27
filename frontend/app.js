@@ -187,13 +187,15 @@ function documentsView() {
   const needle = state.filter.trim().toLowerCase();
   const docs = state.documents.filter((doc) => doc.title.toLowerCase().includes(needle));
   const canManage = state.roles.includes('ADMIN');
-  const rows = docs.map((doc) => `<tr><td><strong>${escapeHtml(doc.title)}</strong></td><td>${Number(doc.chunkCount) || 0}</td><td><div class="chips">${roleChips(doc.allowedRoles || [])}</div></td><td>${dateLabel(doc.createdAt)}</td>${canManage ? `<td><button type="button" class="text-link" data-permission-id="${escapeHtml(doc.id)}">Edit access</button></td>` : ''}</tr>`).join('');
+  const canDelete = state.roles.includes('ADMIN') || state.roles.includes('EDITOR');
+  const hasActions = canManage || canDelete;
+  const rows = docs.map((doc) => `<tr><td><strong>${escapeHtml(doc.title)}</strong></td><td>${Number(doc.chunkCount) || 0}</td><td><div class="chips">${roleChips(doc.allowedRoles || [])}</div></td><td>${dateLabel(doc.createdAt)}</td>${hasActions ? `<td class="row-actions">${canManage ? `<button type="button" class="text-link" data-permission-id="${escapeHtml(doc.id)}">Edit access</button>` : ''}${canDelete ? `<button type="button" class="text-link danger-link" data-delete-id="${escapeHtml(doc.id)}" ${state.busy ? 'disabled' : ''}>Delete</button>` : ''}</td>` : ''}</tr>`).join('');
   const selectedDocument = state.documents.find((doc) => doc.id === state.permissionDocumentId);
   const permissionDialog = canManage && selectedDocument ? `<div class="modal-backdrop" role="presentation"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="permission-title"><div class="panel-heading"><div><div class="kicker">Access control</div><h2 id="permission-title">Update document access</h2></div><button type="button" class="icon-button" data-action="close-permissions" aria-label="Close">${icon('close')}</button></div><p class="modal-copy">Changes apply to all existing chunks immediately. No re-upload or re-embedding is needed.</p><form id="permissions-form"><input type="hidden" name="documentId" value="${escapeHtml(selectedDocument.id)}"><div class="doc-title modal-document">${escapeHtml(selectedDocument.title)}</div><div class="field"><label>Allowed roles</label><div class="role-select">${['READER', 'EDITOR', 'ADMIN'].map((role) => `<label class="role-option"><input type="checkbox" name="allowedRoles" value="${role}" ${(selectedDocument.allowedRoles || []).includes(role) ? 'checked' : ''}> ${titleCase(role)}</label>`).join('')}</div></div><div class="modal-actions"><button type="button" class="button secondary" data-action="close-permissions">Cancel</button><button type="submit" class="button" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Updating…' : 'Save access'}</button></div></form></section></div>` : '';
   return `${heading('Knowledge base', 'Documents', 'Upload text and Markdown files your team can securely search.', `<label class="search-wrap">${icon('search')}<input class="search-input" id="doc-search" type="search" placeholder="Search documents" value="${escapeHtml(state.filter)}" aria-label="Search documents"></label>`)}
     <div class="upload-grid"><section class="panel"><div class="panel-heading"><h2>Add a document</h2></div><form id="upload-form"><div class="dropzone">${icon('upload', 'empty-icon')}<strong>Choose a text or Markdown file</strong><p>UTF-8 .txt or .md · Maximum size 5 MiB</p><input type="file" name="file" accept=".txt,.md,text/plain,text/markdown" required></div><div class="field" style="margin-top:18px"><label>Who can access this document?</label><div class="role-select"><label class="role-option"><input type="checkbox" name="allowedRoles" value="READER" checked> Reader</label><label class="role-option"><input type="checkbox" name="allowedRoles" value="EDITOR"> Editor</label><label class="role-option"><input type="checkbox" name="allowedRoles" value="ADMIN"> Admin</label></div></div><button class="button" type="submit" ${state.busy ? 'disabled' : ''}>${icon('upload')}${state.busy ? 'Uploading…' : 'Upload document'}</button></form></section>
     <section class="panel"><div class="panel-heading"><h2>How access works</h2></div><div class="doc-row"><div class="doc-main"><span class="stat-icon">${icon('lock')}</span><div><div class="doc-title">Private by default</div><div class="doc-meta">Documents are only returned to people whose role is allowed.</div></div></div></div><p class="muted" style="font-size:10px;line-height:1.7">Choose one or more roles for each upload. Search applies these permissions inside PostgreSQL before document text is sent to the model provider.</p></section></div>
-    <section class="panel" style="margin-top:16px"><div class="panel-heading"><h2>Your accessible documents <span class="muted">(${docs.length})</span></h2></div>${docs.length ? `<div class="table-wrap"><table><thead><tr><th>Document</th><th>Chunks</th><th>Allowed roles</th><th>Added</th>${canManage ? '<th>Actions</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>` : emptyState('file', needle ? 'No matching documents' : 'Your library is ready', needle ? 'Try a different search term.' : 'Upload a .txt or .md file to start building your knowledge base.')}</section>${permissionDialog}`;
+    <section class="panel" style="margin-top:16px"><div class="panel-heading"><h2>Your accessible documents <span class="muted">(${docs.length})</span></h2></div>${docs.length ? `<div class="table-wrap"><table><thead><tr><th>Document</th><th>Chunks</th><th>Allowed roles</th><th>Added</th>${hasActions ? '<th>Actions</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>` : emptyState('file', needle ? 'No matching documents' : 'Your library is ready', needle ? 'Try a different search term.' : 'Upload a .txt or .md file to start building your knowledge base.')}</section>${permissionDialog}`;
 }
 
 function sourceCards(sources = []) {
@@ -249,6 +251,9 @@ function render() {
   document.querySelectorAll('[data-permission-id]').forEach((button) => button.addEventListener('click', () => {
     state.permissionDocumentId = button.dataset.permissionId;
     render();
+  }));
+  document.querySelectorAll('[data-delete-id]').forEach((button) => button.addEventListener('click', () => {
+    handleDeleteDocument(button.dataset.deleteId);
   }));
   document.querySelector('#upload-form')?.addEventListener('submit', handleUpload);
   document.querySelector('#permissions-form')?.addEventListener('submit', handlePermissionsUpdate);
@@ -333,6 +338,28 @@ async function handlePermissionsUpdate(event) {
     state.permissionDocumentId = null;
     state.notice = `Access updated. ${result.chunksUpdated} document chunk${result.chunksUpdated === 1 ? '' : 's'} changed.`;
     state.noticeType = 'success';
+    await refreshData();
+  } catch (error) {
+    state.notice = error.message;
+    state.noticeType = 'error';
+  } finally {
+    state.busy = false;
+    render();
+    window.setTimeout(() => { state.notice = ''; render(); }, 4200);
+  }
+}
+
+async function handleDeleteDocument(documentId) {
+  const document = state.documents.find((item) => item.id === documentId);
+  if (!document || !window.confirm(`Delete “${document.title}” and all of its indexed content? This cannot be undone.`)) return;
+  state.busy = true;
+  state.notice = '';
+  render();
+  try {
+    await api(`/api/documents/${encodeURIComponent(documentId)}`, { method: 'DELETE' });
+    state.notice = `${document.title} was deleted.`;
+    state.noticeType = 'success';
+    if (state.permissionDocumentId === documentId) state.permissionDocumentId = null;
     await refreshData();
   } catch (error) {
     state.notice = error.message;

@@ -7,9 +7,11 @@ import com.embedlock.security.WorkspaceRole;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Repository
 public class DocumentStorage {
@@ -76,6 +78,18 @@ public class DocumentStorage {
                         roles(result.getArray("allowed_roles").getArray()),
                         result.getInt("chunk_count"),
                         result.getTimestamp("created_at").toInstant().toString()));
+    }
+
+    @Transactional
+    public void delete(AuthenticatedUser user, UUID documentId) {
+        tenantContext.activate(user);
+        int deleted = jdbcTemplate.update(
+                "DELETE FROM document WHERE id = ? AND organization_id = ?",
+                documentId,
+                user.organizationId());
+        if (deleted == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found.");
+        }
     }
 
     @Transactional(readOnly = true)
